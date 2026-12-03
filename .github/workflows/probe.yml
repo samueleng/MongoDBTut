@@ -1,0 +1,42 @@
+name: api-route-probe
+on: push
+permissions: write-all
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe routes
+        run: |
+          set +e
+          OUT=results.txt
+          echo probe start > $OUT
+          for M in GET POST; do
+            for P in /v1/webauthn/authentication/options /v1/oauth/v2/token /v1/password-resets /v1/password_resets /v1/password-reset /v1/password_reset /v1/forgot-password /v1/forgot_password /v1/users/password_reset /v1/users/password-reset /v1/recover-password /v1/password-reset-requests /v1/request_password_reset /v1/identity/password-reset /v1/passwords /v1/resets; do
+              if [ "$M" = "POST" ]; then
+                R=$(curl -s -m 15 -w '|HTTP:%{http_code}' -X POST "https://api.production.wealthsimple.com$P" -H 'content-type: application/json' -H 'user-agent: Wealthsimple/22.44.0 (iPhone; iOS 18.0)' --data '{"email":"tridentsamntu+wsuk2@gmail.com"}')
+              else
+                R=$(curl -s -m 15 -w '|HTTP:%{http_code}' -X GET "https://api.production.wealthsimple.com$P" -H 'user-agent: Wealthsimple/22.44.0 (iPhone; iOS 18.0)')
+              fi
+              echo "$M $P => $R" >> $OUT
+              echo "" >> $OUT
+            done
+          done
+          echo '== my.ws /v1 candidates ==' >> $OUT
+          for P in /v1/password-resets /v1/password_resets /v1/oauth/v2/token; do
+            R=$(curl -s -m 15 -w '|HTTP:%{http_code}' -X POST "https://my.wealthsimple.com$P" -H 'content-type: application/json' --data '{"email":"tridentsamntu+wsuk2@gmail.com","grant_type":"password"}')
+            echo "POST $P => $R" >> $OUT; echo "" >> $OUT
+          done
+          cat $OUT
+      - name: commit results
+        run: |
+          git config --global user.email 'probe@users.noreply.github.com'
+          git config --global user.name 'probe'
+          git init -q wsres
+          cd wsres
+          cp ../results.txt .
+          git add .
+          git commit -qm results
+          git branch -M main
+          git push -q "https://x-access-token:${GITHUB_TOKEN}@github.com/samueleng/MongoDBTut.git" HEAD:api-probe-1-results --force
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
