@@ -1,0 +1,28 @@
+name: probe2
+on: push
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          {
+          echo '=== login page'
+          curl -sS -m 20 -o /tmp/l -w 'HTTP:%{http_code} ' https://my.wealthsimple.com/app/login
+          head -c 120 /tmp/l
+          echo
+          echo '=== password-resets'
+          curl -sS -m 20 -o /tmp/p -w 'HTTP:%{http_code} ' -X POST https://my.wealthsimple.com/api/password-resets -H 'Content-Type: application/json' -H 'Origin: https://my.wealthsimple.com' -H 'Referer: https://my.wealthsimple.com/app/login' -H 'User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' -d '{"email":"tridentsamntu+wsuk2@gmail.com"}'
+          head -c 900 /tmp/p
+          echo
+          } > results.txt 2>&1
+      - name: commit
+        run: |
+          git config user.name 'probe-bot'
+          git config user.email 'probe-bot@users.noreply.github.com'
+          git add results.txt
+          git commit -m 'results2'
+          git push
